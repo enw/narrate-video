@@ -101,7 +101,7 @@ def synth_openai(text: str, out_path: Path, model: str, voice: str, fmt: str):
 
     try:
         resp = client.audio.speech.create(
-            model=model, voice=voice, input=text, format=chosen_format
+            model=model, voice=voice, input=text, response_format=chosen_format
         )
         content = getattr(resp, "content", None) or getattr(resp, "data", None) or resp
         if not isinstance(content, (bytes, bytearray)):
@@ -109,7 +109,7 @@ def synth_openai(text: str, out_path: Path, model: str, voice: str, fmt: str):
         out_path.write_bytes(content)
     except Exception:
         with client.audio.speech.with_streaming_response.create(
-            model=model, voice=voice, input=text, format=chosen_format
+            model=model, voice=voice, input=text, response_format=chosen_format
         ) as r:
             r.stream_to_file(out_path)
 
