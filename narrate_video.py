@@ -78,7 +78,7 @@ def check_ffmpeg():
         sys.exit(1)
 
 # ---------- OpenAI TTS ----------
-def synth_openai(text: str, out_path: Path, model: str, voice: str, fmt: str):
+def synth_openai(text: str, out_path: Path, model: str, voice: str, fmt: str, speed: float = 1.0):
     try:
         from dotenv import load_dotenv
         load_dotenv()
@@ -101,7 +101,7 @@ def synth_openai(text: str, out_path: Path, model: str, voice: str, fmt: str):
 
     try:
         resp = client.audio.speech.create(
-            model=model, voice=voice, input=text, response_format=chosen_format
+            model=model, voice=voice, input=text, response_format=chosen_format, speed=speed
         )
         content = getattr(resp, "content", None) or getattr(resp, "data", None) or resp
         if not isinstance(content, (bytes, bytearray)):
@@ -109,7 +109,7 @@ def synth_openai(text: str, out_path: Path, model: str, voice: str, fmt: str):
         out_path.write_bytes(content)
     except Exception:
         with client.audio.speech.with_streaming_response.create(
-            model=model, voice=voice, input=text, response_format=chosen_format
+            model=model, voice=voice, input=text, response_format=chosen_format, speed=speed
         ) as r:
             r.stream_to_file(out_path)
 
@@ -130,9 +130,10 @@ def main():
     ap.add_argument("--video", required=True, help="Input video path")
     ap.add_argument("--script", required=True, help="Time-coded script path (UTF-8)")
     ap.add_argument("--out", default="output_with_vo.mp4", help="Output video with voiceover")
-    ap.add_argument("--voice", default="alloy", help="OpenAI voice (e.g., alloy, aria, verse)")
+    ap.add_argument("--voice", default="alloy", help="OpenAI voice (e.g., alloy, echo, fable, onyx, nova, shimmer)")
     ap.add_argument("--model", default="gpt-4o-mini-tts", help="OpenAI TTS model")
     ap.add_argument("--format", default="wav", choices=["wav","mp3"], help="Segment format (WAV recommended)")
+    ap.add_argument("--speed", default="1.0", type=float, help="Speech speed multiplier (0.5=slow, 1.0=normal, 2.0=fast)")
     ap.add_argument("--rate", default="44100", help="Final audio sample rate (Hz)")
     ap.add_argument("--keep-temp", action="store_true", help="Keep temp segment files for debugging")
     args = ap.parse_args()
@@ -157,7 +158,7 @@ def main():
     for i, (start_ms, end_ms, text) in enumerate(cues, 1):
         out_path = tmpdir / f"seg_{i:03d}.{args.format}"
         print(f"[TTS] {i}/{len(cues)} {text[:70]}{'...' if len(text)>70 else ''}")
-        synth_openai(text, out_path, model=args.model, voice=args.voice, fmt=args.format)
+        synth_openai(text, out_path, model=args.model, voice=args.voice, fmt=args.format, speed=args.speed)
         segments.append(Segment(start_ms, end_ms, text, out_path))
 
     # Build ffmpeg command
