@@ -71,8 +71,20 @@ Create time-coded scripts with the following format:
 ```
 [00:00.000–00:05.000] Welcome to our product demo.
 [00:05.000–00:12.000] This is the second segment of narration.
-[00:12.000–00:20.000] And this is the third segment.
+[00:12.000–00:20.000,1.2] This segment will be spoken 20% faster.
+[00:20.000–00:25.000,0.8] This segment will be spoken 20% slower.
 ```
+
+### Speed Control in Scripts
+
+You can control the speech speed for individual segments by adding a speed parameter:
+
+- `[00:00.000–00:05.000]` - Normal speed (1.0)
+- `[00:00.000–00:05.000,1.2]` - 20% faster
+- `[00:00.000–00:05.000,0.8]` - 20% slower
+- `[00:00.000–00:05.000,1.5]` - 50% faster
+
+The speed parameter overrides the global `--speed` setting for that specific segment.
 
 ### Script Guidelines
 

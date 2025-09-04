@@ -13,7 +13,9 @@ Usage:
 
 Cues format (UTF-8), one segment per line:
   [HH:MM:SS.mmm–HH:MM:SS.mmm] Your narration text...
+  [HH:MM:SS.mmm–HH:MM:SS.mmm,1.2] Your narration text with custom speed...
   (You can use an en dash – or a hyphen - between timestamps.)
+  (Optional speed parameter: 1.0=normal, 0.9=90%, 1.2=120%, etc.)
 """
 
 import argparse
@@ -29,7 +31,7 @@ from typing import List, Tuple
 
 # ---------- Cue parsing ----------
 CUE_PATTERN = re.compile(
-    r"^\s*\[(?P<start>[\d:\.]+)\s*[–\-]\s*(?P<end>[\d:\.]+)\]\s*(?P<text>.+?)\s*$"
+    r"^\s*\[(?P<start>[\d:\.]+)\s*[–\-]\s*(?P<end>[\d:\.]+)(?:,\s*(?P<speed>[\d\.]+))?\]\s*(?P<text>.+?)\s*$"
 )
 
 @dataclass
@@ -38,6 +40,7 @@ class Segment:
     end_ms: int
     text: str
     outfile: Path
+    speed: float = 1.0
 
 def parse_time_to_ms(t: str) -> int:
     t = t.strip()
@@ -52,8 +55,8 @@ def parse_time_to_ms(t: str) -> int:
         return h * 3_600_000 + m * 60_000 + int(round(s * 1000))
     raise ValueError(f"Unrecognized time: {t}")
 
-def parse_script(path: Path) -> List[Tuple[int, int, str]]:
-    out: List[Tuple[int,int,str]] = []
+def parse_script(path: Path) -> List[Tuple[int, int, str, float]]:
+    out: List[Tuple[int, int, str, float]] = []
     with path.open("r", encoding="utf-8") as f:
         for i, line in enumerate(f, 1):
             line = line.rstrip("\n")
@@ -67,7 +70,11 @@ def parse_script(path: Path) -> List[Tuple[int, int, str]]:
             if end <= start:
                 raise ValueError(f"Line {i} end <= start: {line}")
             text = m.group("text").strip()
-            out.append((start, end, text))
+            speed_str = m.group("speed")
+            speed = float(speed_str) if speed_str else 1.0
+            if speed <= 0:
+                raise ValueError(f"Line {i} speed must be positive: {line}")
+            out.append((start, end, text, speed))
     return out
 
 def check_ffmpeg():
@@ -155,11 +162,13 @@ def main():
     tmpdir = Path(tmpdir_obj.name)
 
     segments: List[Segment] = []
-    for i, (start_ms, end_ms, text) in enumerate(cues, 1):
+    for i, (start_ms, end_ms, text, segment_speed) in enumerate(cues, 1):
         out_path = tmpdir / f"seg_{i:03d}.{args.format}"
-        print(f"[TTS] {i}/{len(cues)} {text[:70]}{'...' if len(text)>70 else ''}")
-        synth_openai(text, out_path, model=args.model, voice=args.voice, fmt=args.format, speed=args.speed)
-        segments.append(Segment(start_ms, end_ms, text, out_path))
+        # Use segment-specific speed if provided, otherwise use global speed
+        effective_speed = segment_speed if segment_speed != 1.0 else args.speed
+        print(f"[TTS] {i}/{len(cues)} {text[:70]}{'...' if len(text)>70 else ''} (speed: {effective_speed})")
+        synth_openai(text, out_path, model=args.model, voice=args.voice, fmt=args.format, speed=effective_speed)
+        segments.append(Segment(start_ms, end_ms, text, out_path, segment_speed))
 
     # Build ffmpeg command
     ff_args = ["ffmpeg", "-y", "-i", str(vid)]
