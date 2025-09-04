@@ -186,7 +186,6 @@ def main():
         "-map", "[aout]",
         "-c:v", "copy",
         "-ar:a", str(args.rate),
-        "-shortest",
         str(Path(args.out).expanduser().resolve())
     ]
 

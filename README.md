@@ -141,6 +141,57 @@ The speed parameter overrides the global `--speed` setting for that specific seg
 - Use `--speed 1.2-1.5` for tighter timing
 - Test with `--keep-temp` to debug audio segments
 
+## Adding Background Music
+
+You can add background music to your narrated video using ffmpeg. Here's how to combine your generated video with background music:
+
+### Basic Background Music Mixing
+```bash
+ffmpeg -y -i your_narrated_video.mp4 -i background_music.mp3 \
+  -filter_complex "[1:a]volume=0.2[a1];[0:a][a1]amix=inputs=2:duration=first:dropout_transition=2[a]" \
+  -map 0:v -map "[a]" -c:v copy -c:a aac output_with_music.mp4
+```
+
+### Background Music Parameters Explained
+
+- `volume=0.2`: Sets background music to 20% volume (adjust as needed)
+- `duration=first`: Uses the duration of the first input (your video)
+- `dropout_transition=2`: Smooth transition when music ends
+- `-c:v copy`: Copies video without re-encoding (faster)
+- `-c:a aac`: Encodes audio as AAC
+
+### Volume Control Tips
+
+- **0.1-0.3**: Subtle background music (recommended)
+- **0.4-0.6**: More prominent background music
+- **0.7-1.0**: Loud background music (may overpower narration)
+
+### Advanced Background Music Options
+
+```bash
+# Fade in/out the background music
+ffmpeg -y -i your_video.mp4 -i background.mp3 \
+  -filter_complex "[1:a]volume=0.3,afade=t=in:st=0:d=2,afade=t=out:st=58:d=2[a1];[0:a][a1]amix=inputs=2:duration=first[a]" \
+  -map 0:v -map "[a]" -c:v copy -c:a aac output.mp4
+
+# Loop background music if it's shorter than video
+ffmpeg -y -i your_video.mp4 -stream_loop -1 -i background.mp3 \
+  -filter_complex "[1:a]volume=0.2[a1];[0:a][a1]amix=inputs=2:duration=first[a]" \
+  -map 0:v -map "[a]" -c:v copy -c:a aac output.mp4
+```
+
+### Complete Pipeline Example
+
+```bash
+# 1. Generate narrated video
+poetry run python narrate_video.py --video input.mp4 --script script.txt --out narrated.mp4
+
+# 2. Add background music
+ffmpeg -y -i narrated.mp4 -i background.mp3 \
+  -filter_complex "[1:a]volume=0.2[a1];[0:a][a1]amix=inputs=2:duration=first[a]" \
+  -map 0:v -map "[a]" -c:v copy -c:a aac final_output.mp4
+```
+
 ## Example Output
 
 The tool generates a professional MP4 video with:
@@ -148,6 +199,7 @@ The tool generates a professional MP4 video with:
 - Synchronized AI-generated narration
 - Proper audio mixing with timing delays
 - High-quality audio output (44.1kHz)
+- Optional background music mixing capabilities
 
 ## License
 
